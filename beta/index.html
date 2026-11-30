@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2D CLIP · beta</title>
+<link rel="stylesheet" href="css/beta.css">
+<script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.12.0/dist/ort.js"></script>
+<script src="../umap-js.min.js"></script>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <header>
+      <h1>2D CLIP <span class="tag">beta</span></h1>
+      <p class="sub">Plot an image corpus along two <em>words</em>. Everything runs in your browser; collections stay with their institutions. <a href="../">Original version</a></p>
+    </header>
+    <nav role="tablist" id="tabs">
+      <button role="tab" data-tab="corpus" aria-selected="true">Corpus</button>
+      <button role="tab" data-tab="concepts" aria-selected="false">Concepts</button>
+      <button role="tab" data-tab="analysis" aria-selected="false">Analysis</button>
+      <button role="tab" data-tab="export" aria-selected="false">Export</button>
+      <button role="tab" data-tab="about" aria-selected="false">Critique</button>
+    </nav>
+
+    <section class="panel" id="p-corpus">
+      <label>Examples from the paper
+        <select id="preset"><option value="">—</option></select>
+      </label>
+      <label>Source
+        <select id="source"></select>
+      </label>
+      <label id="queryRow"><span id="queryLabel">Query</span>
+        <input id="query" type="text" autocomplete="off">
+      </label>
+      <small id="sourceHelp"></small>
+      <div class="row">
+        <label>Max images <input id="limit" type="number" min="20" max="2000" step="20" value="300"></label>
+        <label class="chk"><input id="pd" type="checkbox" checked> public domain</label>
+      </div>
+      <button id="loadBtn" class="primary">Load corpus</button>
+      <details>
+        <summary>Local images (never uploaded)</summary>
+        <input id="folder" type="file" webkitdirectory multiple>
+        <input id="files" type="file" accept="image/*" multiple>
+        <small>Or drop images anywhere on the map.</small>
+      </details>
+      <details>
+        <summary>Model &amp; preprocessing</summary>
+        <label>CLIP model <select id="model"></select></label>
+        <label>Framing
+          <select id="framing">
+            <option value="crop">Centre crop (as CLIP was trained)</option>
+            <option value="pad">Whole image, padded</option>
+          </select>
+        </label>
+        <small>Precomputed corpora carry their own vectors, so framing and model only apply to images embedded here.</small>
+        <button id="clearCache">Clear local embedding cache (<span id="cacheN">0</span>)</button>
+      </details>
+    </section>
+
+    <section class="panel" id="p-concepts" hidden>
+      <fieldset data-axis="x"><legend>X axis</legend>
+        <label>Concept <input class="term" id="xTerm" value="naked" aria-label="X concept"></label>
+        <label>…versus (optional) <input class="vs" id="xVs" value="" placeholder="e.g. clothed"></label>
+      </fieldset>
+      <fieldset data-axis="y"><legend>Y axis</legend>
+        <label>Concept <input class="term" id="yTerm" value="nude" aria-label="Y concept"></label>
+        <label>…versus (optional) <input class="vs" id="yVs" value="" placeholder="e.g. clothed"></label>
+      </fieldset>
+      <small>Separate several phrasings with <code>|</code>; their embeddings are averaged (a prompt ensemble).</small>
+      <label>Prompt template
+        <select id="template">
+          <option value="{}">{}  (the bare word)</option>
+          <option value="a photo of {}">a photo of {}</option>
+          <option value="a painting of {}">a painting of {}</option>
+          <option value="an artwork depicting {}">an artwork depicting {}</option>
+          <option value="custom">custom…</option>
+        </select>
+      </label>
+      <input id="customTemplate" type="text" value="an image of {}" hidden>
+      <label>Score scale
+        <select id="transform">
+          <option value="raw">raw cosine similarity</option>
+          <option value="z" selected>z-score</option>
+          <option value="rank">rank percentile</option>
+        </select>
+      </label>
+      <label>Layout
+        <select id="layout">
+          <option value="axes">Concept axes</option>
+          <option value="diff">Sum / difference (diagonal)</option>
+          <option value="umap">Visual similarity (UMAP)</option>
+        </select>
+      </label>
+      <label>Colour by
+        <select id="colour">
+          <option value="none">nothing</option>
+          <option value="x">X score</option>
+          <option value="y">Y score</option>
+          <option value="classification">classification</option>
+          <option value="medium">medium</option>
+          <option value="culture">culture</option>
+          <option value="century">century</option>
+          <option value="artist">artist</option>
+          <option value="source">source</option>
+        </select>
+      </label>
+      <div class="row">
+        <label class="chk"><input id="spread" type="checkbox"> declutter</label>
+        <label class="chk"><input id="trend" type="checkbox"> trend line</label>
+      </div>
+      <label>Thumbnail size <input id="thumb" type="range" min="14" max="80" value="30"></label>
+      <button id="plotBtn" class="primary">Plot</button>
+    </section>
+
+    <section class="panel" id="p-analysis" hidden>
+      <p class="muted" id="analysisEmpty">Plot a corpus first.</p>
+      <div id="analysis"></div>
+    </section>
+
+    <section class="panel" id="p-export" hidden>
+      <button id="copyLink">Copy link to this view</button>
+      <button id="dlRecord">Experiment record (JSON)</button>
+      <button id="dlCsv">Scores (CSV)</button>
+      <button id="dlPng">Image (PNG)</button>
+      <button id="dlEmb">Embeddings (reusable corpus JSON)</button>
+      <small>The embeddings file uses the original tool's format. Host it anywhere with CORS (a gist, your own Pages site) and load it back through <em>Precomputed embeddings (URL)</em>. No images are bundled.</small>
+    </section>
+
+    <section class="panel" id="p-about" hidden>
+      <h2>Reading this critically</h2>
+      <p>CLIP's training data are undisclosed. The scores below are <strong>CLIP's</strong> associations between words and images, not facts about the artworks.</p>
+      <ul>
+        <li>The model is CLIP ViT-B/32. By default it centre-crops, so wide or tall pictures lose their edges.</li>
+        <li>The same concept scored with different templates can rank images differently: see <em>Analysis → Prompt sensitivity</em>.</li>
+        <li>Concepts are often entangled (<em>Analysis → Axis entanglement</em>). The diagonal layout shows what separates two near-synonyms.</li>
+        <li>Museum metadata (classification, culture, department) is itself curatorial ideology. Group tables show what CLIP does with those categories, not what they are.</li>
+        <li>Corpora are samples from search queries, not neutral collections. Digitisation is selective.</li>
+        <li>Every export records model, framing, prompts, and corpus so a result can be reproduced and challenged.</li>
+      </ul>
+      <p class="muted">Method: Impett &amp; Offert, <em>There Is a Digital Art History</em>.</p>
+    </section>
+
+    <footer id="status" role="status" aria-live="polite"><progress id="prog" value="0" max="1" hidden></progress><span id="statusText">Ready.</span></footer>
+  </aside>
+
+  <main id="stage">
+    <canvas id="plot" aria-label="Scatter plot of artworks along two concept axes. Use arrow keys to pan, plus and minus to zoom."></canvas>
+    <div id="zoomBtns"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zreset" aria-label="Reset view">⌂</button></div>
+    <div id="filterBar" hidden></div>
+    <div id="tip" hidden></div>
+    <div id="card" hidden></div>
+    <div id="empty">Choose a corpus and press <b>Load corpus</b>.<br>Try the examples from the paper.</div>
+  </main>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
