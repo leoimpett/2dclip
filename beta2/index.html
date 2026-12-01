@@ -114,7 +114,11 @@
   
             <div id="step2" class="grow" style="display:none">
   
-            <h2>2DCLIP</h2>
+            <div class="step2-header">
+              <h2>2DCLIP</h2>
+              <button id="step2-collapse-toggle" aria-label="Toggle controls">&#9662;</button>
+            </div>
+            <div id="step2-controls">
   
   
               <!-- <p class="smallhelp">Enter any two search terms in the fields below - the similarity between the image and the term will control the position of the image. You can try concrete terms or abstract concepts. <br>
@@ -172,6 +176,7 @@
          </div>
         </div> -->
   
+            </div>
           </div>
   
         </div>
@@ -202,6 +207,10 @@
         <!-- Feature module containers (populated by features/*.js) -->
         <button id="feature-panel-toggle" title="Toggle feature panel">☰</button>
         <div id="feature-panel">
+          <div id="feature-panel-header">
+            <span class="feature-panel-title">Features</span>
+            <button id="feature-panel-close" aria-label="Close features panel" title="Close panel">&#10005;</button>
+          </div>
           <div id="feature-concepts"></div>
           <div id="feature-selection"></div>
           <div id="feature-clustering"></div>

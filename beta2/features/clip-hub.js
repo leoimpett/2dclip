@@ -619,6 +619,28 @@
         if (panel) panel.classList.toggle('open');
       });
     }
+
+    // Close button in the panel header (shown while the panel is open).
+    var _closeBtn = document.getElementById('feature-panel-close');
+    if (_closeBtn) {
+      _closeBtn.addEventListener('click', function () {
+        var panel = document.getElementById('feature-panel');
+        if (panel) panel.classList.remove('open');
+      });
+    }
+
+    // Step-2 controls card: collapsible on mobile (collapsed by default so the
+    // plot stays visible). The desktop sidebar layout is unchanged.
+    var _step2 = document.getElementById('step2');
+    var _step2Toggle = document.getElementById('step2-collapse-toggle');
+    if (_step2 && _step2Toggle) {
+      if (window.matchMedia('(max-width: 760px)').matches) {
+        _step2.classList.add('collapsed');
+      }
+      _step2Toggle.addEventListener('click', function () {
+        _step2.classList.toggle('collapsed');
+      });
+    }
   }
 
 })(typeof window !== 'undefined' ? window : this);
