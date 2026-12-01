@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>2D-CLIP clustering browser self-test</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="/features/clip-hub.js"></script>
+  <script src="/features/clustering.js"></script>
+  <style>body { font-family: monospace; background:#111; color:#fff; }</style>
+</head>
+<body>
+  <div id="feature-clustering"></div>
+  <pre id="out"></pre>
+  <script>
+    (function () {
+      var out = document.getElementById('out');
+      function log(msg) { out.textContent += msg + '\n'; }
+
+      // --- Build a mock scene: 5 well-separated 2D clusters, 20 points each ---
+      var scene = new THREE.Scene();
+      CLIP.scene = scene;
+      CLIP.embeddings = {};
+      CLIP.metadata = {};
+      var centers = [[-1,-1],[1,-1],[-1,1],[1,1],[0,0]];
+      var imageResults = [];
+      for (var c = 0; c < 5; c++) {
+        for (var i = 0; i < 20; i++) {
+          var path = 'img_' + (c*20 + i) + '.jpg';
+          imageResults.push({ path: path, url: '', score: 0, score2: 0 });
+          var s = new THREE.Sprite();
+          s.material = new THREE.SpriteMaterial({ transparent: true });
+          s.userData.path = path;
+          s.position.set(centers[c][0] + (Math.random()-0.5)*0.05, centers[c][1] + (Math.random()-0.5)*0.05, 0);
+          scene.add(s);
+        }
+      }
+      CLIP.imageResults = imageResults;
+
+      // Run ready handlers: builds clustering UI + applies initial state.
+      CLIP.triggerReady();
+
+      // --- Test 1: UI built ---
+      log('T1 UI built (button present): ' + !!document.getElementById('cluster-compute'));
+
+      // --- Test 2: cluster with k=5 ---
+      document.getElementById('cluster-k').value = '5';
+      document.getElementById('cluster-compute').click();
+      var results = document.getElementById('cluster-results').innerHTML;
+      log('T2 results HTML: ' + results.replace(/<[^>]+>/g, ' '));
+
+      // Collect the distinct sprite colors after clustering.
+      var colorCounts = {};
+      CLIP.forEachSprite(function (s) {
+        var c = s.material.color;
+        var key = Math.round(c.r*255) + ',' + Math.round(c.g*255) + ',' + Math.round(c.b*255);
+        colorCounts[key] = (colorCounts[key] || 0) + 1;
+      });
+      var distinctColors = Object.keys(colorCounts).length;
+      log('T2 distinct sprite colors: ' + distinctColors + ' (expect 5)');
+      log('T2 color->count: ' + JSON.stringify(colorCounts));
+
+      // Verify silhouette is high (well-separated clusters).
+      var silMatch = results.match(/silhouette = ([\d.\-n\/a]+)/);
+      var sil = silMatch ? parseFloat(silMatch[1]) : null;
+      log('T2 silhouette: ' + sil + ' (expect > 0.5)');
+
+      // --- Test 3: clear resets to white ---
+      document.getElementById('cluster-clear').click();
+      var whiteCount = 0;
+      CLIP.forEachSprite(function (s) {
+        var c = s.material.color;
+        if (Math.round(c.r*255) === 255 && Math.round(c.g*255) === 255 && Math.round(c.b*255) === 255) whiteCount++;
+      });
+      log('T3 white sprites after clear: ' + whiteCount + ' (expect 100)');
+      log('T3 results after clear: ' + document.getElementById('cluster-results').textContent);
+
+      // --- Test 4: color-by-cluster checkbox toggles ---
+      document.getElementById('cluster-k').value = '3';
+      document.getElementById('cluster-compute').click();
+      var colored1 = 0;
+      CLIP.forEachSprite(function (s) {
+        var c = s.material.color;
+        if (!(Math.round(c.r*255) === 255 && Math.round(c.g*255) === 255 && Math.round(c.b*255) === 255)) colored1++;
+      });
+      document.getElementById('cluster-color').checked = false;
+      document.getElementById('cluster-color').dispatchEvent(new Event('change'));
+      var white2 = 0;
+      CLIP.forEachSprite(function (s) {
+        var c = s.material.color;
+        if (Math.round(c.r*255) === 255 && Math.round(c.g*255) === 255 && Math.round(c.b*255) === 255) white2++;
+      });
+      log('T4 colored after k=3 cluster: ' + colored1 + ' (expect > 0)');
+      log('T4 white after unchecking color-by-cluster: ' + white2 + ' (expect 100)');
+
+      // Summary for assertions.
+      window.__testSummary = {
+        uiBuilt: !!document.getElementById('cluster-compute'),
+        distinctColors: distinctColors,
+        silhouette: sil,
+        whiteAfterClear: whiteCount,
+        coloredAfterK3: colored1,
+        whiteAfterUncheck: white2,
+        resultsAfterCompute: document.getElementById('cluster-results').innerHTML
+      };
+      log('SUMMARY: ' + JSON.stringify(window.__testSummary));
+    })();
+  </script>
+</body>
+</html>

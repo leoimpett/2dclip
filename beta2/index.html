@@ -1,0 +1,230 @@
+
+<!-- TODO - around line 800 make it so that new calls dont rerender the whole scene.  -->
+
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width">
+    <title>2DCLIP</title>
+    <script src="enable-threads.js"></script>
+    <script src="./vips/vips.js"></script>
+    <script src="umap-js.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three/examples/js/controls/OrbitControls.js"></script>
+    <!-- <script src="./TextureMerger.js"></script> -->
+    
+    <link    rel="stylesheet"    href="https://cdn.jsdelivr.net/npm/universalviewer@4.0.0/dist/uv.css"  />
+  <script    type="application/javascript"    src="https://cdn.jsdelivr.net/npm/universalviewer@4.0.0/dist/umd/UV.js"  ></script>
+
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png"> 
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png">
+    <link rel="stylesheet" href="2dclip.css">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
+  
+  </head>
+  <body>
+    <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.12.0/dist/ort.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@3.17.0/dist/tf.min.js"></script> <!-- NOTE: tfjs is currently only used for image preprocessing stuff. -->
+    <script src="https://d3js.org/d3.v6.min.js"></script>
+    <!--   -->
+    <!-- <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.0/FileSaver.min.js" integrity="sha512-csNcFYJniKjJxRWRV1R7fvnXrycHP6qDR21mgz1ZP55xY5d+aHLfo9/FcGDQLfn2IfngbAHd8LdfsagcCqgTcQ==" crossorigin="anonymous" referrerpolicy="no-referrer"></script> -->
+
+    <!-- <script src="https://cdn.jsdelivr.net/npm/pixi.js@5.3.4/dist/pixi.min.js"></script> -->
+
+    
+    <!-- <div class="absblock"> -->
+      <!-- <script>
+        if(Date.now() < 1648725949710+1000*60*60*24*365) { // display until start of April 2023
+          browserCompatibilityWarning.style.display = "";
+        }
+      </script> -->
+      <!-- <hr> -->
+
+      <div class="progressBarContainer">
+        <div id="downloadingProgressBars"  >
+          Loading image model: <span id="imageModelLoadingMbEl"></span> <progress id="imageModelLoadingProgressBarEl" value="0.2"></progress> 
+          <br>
+          Loading text model: <span id="textModelLoadingMbEl"></span> <progress id="textModelLoadingProgressBarEl" value="0.5"></progress> 
+        </div>
+  
+        <div id="renderingProgressBar"  >  
+          Loading thumbnails: <progress id="renderingProgressBarEl" value="0.7"></progress>  
+        </div>
+
+        <div id="UMAPProgressBar">
+          Reducing to 2D Grid:  <progress id="UMAPProgressBarEl" value="0.7"></progress> 
+        </div>
+  
+        <div id="computeEmbeddingsProgress">
+        <span id="computeEmbeddingsText">Encoding images:</span>
+        <progress id="computeEmbeddingsLoadingProgressBarEl" value="0.9"></progress>
+        </div>
+
+
+  
+      </div>
+  
+                <div id="step1">
+          <div class="step1-card">
+            <h1>2DCLIP</h1>
+            <p> Maps an image dataset by textual descriptions using "AI" (CLIP).
+              Confused? Read the <a href="https://github.com/leoimpett/impett-offert-2023" target="_blank">paper</a>!
+            </p>
+            <div class="step1-options">
+              <div class="step1-option">
+                <div class="step1-option-title">Upload images</div>
+                <button class="btn-primary" onclick="doAll()">Choose folder</button>
+              </div>
+              <div class="step1-option">
+                <div class="step1-option-title">Precomputed corpus</div>
+                <select onchange="if(this.value){getWebDataset(this.value)};" class="step1selector">
+                  <option value="0" ></option>
+                  <option value="fitz.json" >Fitzwilliam Museum</option>
+                  <option value="VandA.json" >V&amp;A Wallpapers</option>
+                  <option value="imagenet.json" >ImageNet Dataset</option>
+                  <option value="laion.json" >LAION Dataset</option>
+                   <!-- <option value="0">MOMA</option> -->
+                   <!-- <option value="lit_b16b">LiT B16B</option> -->
+                </select>
+              </div>
+            </div>
+            <div class="step1-option">
+              <div class="step1-option-title">Choose backend network</div>
+              <select onchange="window.MODEL_NAME=this.value;" class="step1selector" >
+                <option value="clip_vit_32_uint8">CLIP ViT-B/32 - Small (low memory/bandwidth)</option>
+                <option value="clip_vit_32">CLIP ViT-B/32 - Accurate (high memory/bandwidth)</option>
+                <option value="clip_vit_16_uint8">CLIP ViT-B/16 - Small (low memory/bandwidth)</option>
+                <option value="clip_vit_16">CLIP ViT-B/16 - Accurate (high memory/bandwidth)</option>
+                <option value="clip_vit_large_14_uint8">CLIP ViT-L/14 - Small (low memory/bandwidth)</option>
+                <option value="clip_vit_large_14">CLIP ViT-L/14 - Accurate (high memory/bandwidth)</option>
+                <option value="clip_resnet_50_uint8">CLIP ResNet-50 - Small (low memory/bandwidth)</option>
+                <option value="clip_resnet_50">CLIP ResNet-50 - Accurate (high memory/bandwidth)</option>
+                <!-- <option value="lit_b16b">LiT B16B</option> -->
+              </select>
+            </div>
+          </div>
+        </div>
+  
+  
+  
+     
+        
+            <div >
+  
+            <div id="step2" class="grow" style="display:none">
+  
+            <h2>2DCLIP</h2>
+  
+  
+              <!-- <p class="smallhelp">Enter any two search terms in the fields below - the similarity between the image and the term will control the position of the image. You can try concrete terms or abstract concepts. <br>
+              If you press "Plot" without entering any search terms, your images will be plotted based on visual similarity alone. </p> -->
+              <!-- <br><br> -->
+  
+                
+  
+            <div class="searchTextContainer">        
+           <p>X: </p><input id="searchTextEl"   value="" placeholder="Symmetry"  class="promptInput">
+         </div>
+          <!-- onkeyup="if(event.which==13)  -->
+          <br>
+          <div class="searchTextContainer">       
+           <p>Y: </p><input id="searchTextEl2"   value="" placeholder="Landscape"   class="promptInput">
+        </div>
+          <br>
+          <button id="searchBtn"  >Plot</button>
+          <br>
+          <button id="screenshot" onclick="getCSV()">Download CSV</button>
+          <!-- <br> -->
+          <button id="resetUmap"  >Reset axes</button>
+          <br>
+          <button  onclick="resetZoom()">Reset Zoom
+            <!-- class="material-symbols-outlined" -->
+            </button> 
+  
+          <br>
+  
+  
+  
+          <div class="smallhelp">
+          
+          <input type="checkbox" id="forceDirected" class="checkbox" checked>Force separation
+          <br>
+          
+          <input type="checkbox" id="hideToolbar" class="checkbox" >Hide toolbar
+           <p><a href="https://leoimpett.github.io/">Leonardo Impett</a> & <a href="https://zentralwerkstatt.org/">Fabian Offert</a></p>
+
+        </div>
+  
+          <!-- <div id="localImagePanel">
+  
+  
+           <h3>Image Processing</h3> 
+  
+          <div id="existingEmbeddingsFoundCtnEl" >
+            <button id="changeFolder" onclick="doAll()">Change folder</button>
+            <br><br>
+           <input id="onlyEmbedNewImagesCheckbox" type="checkbox" checked  style="display:none" >
+         </div>
+         <span id="preexistingEmbeddingsEl" class="smallhelp"></span>
+         <div id="computedEmbeddings" class="smallhelp">
+          <span id="computeEmbeddingsProgressEl">0</span> of <span id="totalNumberImages">0</span> images<span id="computeEmbeddingsSpeedEl"></span>
+         </div>
+        </div> -->
+  
+          </div>
+  
+        </div>
+        
+  
+  
+          <!-- <div style="display:none;"> <!-- more workers (dividing threads between them) doesn't seem to make things faster -->
+            <!-- Number of image embedding workers/threads: <input id="numThreadsEl" type="range" min="1" max="4" value="4" oninput="numThreadsDisplayEl.textContent=this.value"> <span id="numThreadsDisplayEl"></span> <script>numThreadsEl.max = navigator.hardwareConcurrency; numThreadsDisplayEl.textContent=numThreadsEl.value;</script> -->
+          <!-- </div>  -->
+  
+        
+      <div id="map-container" style="height:100%; width:100%;"></div>
+      <div id="x-axis-label"></div>
+      <div id="y-axis-label"></div> 
+  
+  
+  
+      <div id="searchSpinner" class="loader"> </div>
+  
+  
+        <div id="image-popup">
+          <div id="image-popup-content">
+            <div id="image-popup-text"></div>
+        </div>
+          
+        </div>
+
+        <!-- Feature module containers (populated by features/*.js) -->
+        <button id="feature-panel-toggle" title="Toggle feature panel">☰</button>
+        <div id="feature-panel">
+          <div id="feature-concepts"></div>
+          <div id="feature-selection"></div>
+          <div id="feature-clustering"></div>
+          <div id="feature-scatter"></div>
+          <div id="feature-correlation"></div>
+          <div id="feature-scorecolor"></div>
+          <div id="feature-metadata"></div>
+          <div id="feature-close-reading"></div>
+          <div id="feature-export"></div>
+        </div>
+        <div id="close-reading-overlay"></div>
+
+        <script src="clip-three.js"></script>
+        <script src="features/clip-hub.js"></script>
+        <script src="features/concepts.js"></script>
+        <script src="features/selection.js"></script>
+        <script src="features/clustering.js"></script>
+        <script src="features/scatter.js"></script>
+        <script src="features/correlation.js"></script>
+        <script src="features/score-color.js"></script>
+        <script src="features/metadata.js"></script>
+        <script src="features/close-reading.js"></script>
+        <script src="features/export.js"></script>
+
+  </body>
+</html>
